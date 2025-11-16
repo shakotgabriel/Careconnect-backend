@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  HOSPITAL_ADMIN
+  DOCTOR
+  RECEPTIONIST
+  PHARMACIST
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum BillingStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+model Hospital {
+  id        String    @id @default(uuid())
+  name      String
+  address   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  admins        User[]        @relation("HospitalAdmins")
+  doctors       Doctor[]
+  receptionists Receptionist[]
+  pharmacists   Pharmacist[]
+  patients      Patient[]
+}
+
+model User {
+  id          String     @id @default(uuid())
+  name        String
+  email       String     @unique
+  password    String
+  phone       String?
+  role        Role
+  status      UserStatus @default(ACTIVE)
+  hospitalId  String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  lastLoginAt DateTime?
+
+ 
+  hospital     Hospital?      @relation("HospitalAdmins", fields: [hospitalId], references: [id], onDelete: SetNull)
+  doctor       Doctor?
+  receptionist Receptionist?
+  pharmacist   Pharmacist?
+}
+
+model Doctor {
+  id             String        @id @default(uuid())
+  specialization String?
+  userId         String        @unique
+  hospitalId     String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital      Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  appointments  Appointment[]
+  prescriptions Prescription[]
+}
+
+model Receptionist {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  hospitalId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital   Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  appointments Appointment[]
+  billings     Billing[]
+
+  patients Patient[] @relation("RegisteredPatients")
+}
+
+model Pharmacist {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  hospitalId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital   Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  prescriptions Prescription[]
+  billings      Billing[]
+  inventory     PharmacyItem[]
+}
+
+model Patient {
+  id              String     @id @default(uuid())
+  fullName        String
+  dateOfBirth     DateTime?
+  gender          String?
+  contact         String?
+  address         String?
+  hospitalId      String
+  registeredById  String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  
+  deletedAt       DateTime?
+
+  hospital     Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  registeredBy Receptionist? @relation("RegisteredPatients", fields: [registeredById], references: [id], onDelete: SetNull)
+
+
+  appointments  Appointment[]
+  prescriptions Prescription[]
+  billings      Billing[]
+}
+
+model Appointment {
+  id        String            @id @default(uuid())
+  date      DateTime
+  status    AppointmentStatus @default(PENDING)
+  reason    String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  notes     String?         
+
+  doctorId      String?
+  patientId     String?
+  receptionistId String?
+
+  doctor       Doctor?       @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  patient      Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  receptionist Receptionist?  @relation(fields: [receptionistId], references: [id], onDelete: SetNull)
+
+  billing      Billing?
+  prescription Prescription?
+}
+
+model Prescription {
+  id            String   @id @default(uuid())
+  appointmentId String   @unique
+ 
+  patientId     String?
+  doctorId      String?
+  pharmacistId  String?
+  issuedDate    DateTime @default(now())
+  notes         String?
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  patient     Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  doctor      Doctor?     @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  pharmacist  Pharmacist? @relation(fields: [pharmacistId], references: [id], onDelete: SetNull)
+
+  items PrescriptionItem[]
+}
+
+model PrescriptionItem {
+  id             String       @id @default(uuid())
+  prescriptionId String
+  medicineName   String
+  dosage         String
+  duration       String
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+}
+
+model PharmacyItem {
+  id           String   @id @default(uuid())
+  name         String
+  category     String?
+  quantity     Int
+  price        Float
+  pharmacistId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  pharmacist Pharmacist @relation(fields: [pharmacistId], references: [id], onDelete: Cascade)
+}
+
+model Billing {
+  id            String        @id @default(uuid())
+  amount        Float
+  status        BillingStatus @default(UNPAID)
+  date          DateTime      @default(now())
+  appointmentId String?       @unique
+
+  patientId      String?
+  receptionistId String?
+  pharmacistId   String?
+
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  patient       Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  receptionist  Receptionist? @relation(fields: [receptionistId], references: [id], onDelete: SetNull)
+  pharmacist    Pharmacist?   @relation(fields: [pharmacistId], references: [id], onDelete: SetNull)
+}

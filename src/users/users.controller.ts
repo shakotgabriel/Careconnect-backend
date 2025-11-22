@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -22,7 +23,6 @@ interface AuthenticatedRequest extends Request {
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
-
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPER_ADMIN', 'HOSPITAL_ADMIN')
   @Post()
@@ -40,10 +40,16 @@ export class UsersController {
     const creator = req.user;
     return this.usersService.createUser(creator, body);
   }
+
   @UseGuards(JwtAuthGuard)
   @Get()
-  async getAllUsers() {
-    return this.usersService.getAllUsers();
+  async getAllUsers(
+    @Query('skip') skip?: string,
+    @Query('take') take?: string,
+  ) {
+    const skipNum = skip ? parseInt(skip) : undefined;
+    const takeNum = take ? parseInt(take) : undefined;
+    return this.usersService.getAllUsers(skipNum, takeNum);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -51,14 +57,20 @@ export class UsersController {
   async getUser(@Param('id') id: string) {
     return this.usersService.getUserById(id);
   }
+
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPER_ADMIN')
   @Get('hospital-admins/list')
-  async listHospitalAdmins(@Req() req: AuthenticatedRequest) {
+  async listHospitalAdmins(
+    @Req() req: AuthenticatedRequest,
+    @Query('skip') skip?: string,
+    @Query('take') take?: string,
+  ) {
     const superAdmin = req.user;
-    return this.usersService.getHospitalAdmins(superAdmin);
+    const skipNum = skip ? parseInt(skip) : undefined;
+    const takeNum = take ? parseInt(take) : undefined;
+    return this.usersService.getHospitalAdmins(superAdmin, skipNum, takeNum);
   }
-
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPER_ADMIN')
   @Patch(':id/status')
